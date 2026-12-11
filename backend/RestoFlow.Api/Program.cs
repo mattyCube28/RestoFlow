@@ -8,9 +8,9 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new()
     {
-        Title = "RestoFlow REST API (Лабораторна робота №3 - СРБД)",
+        Title = "RestoFlow REST API",
         Version = "v1",
-        Description = "ASP.NET Core 8 Web API + Dapper + MS SQL Server (RestaurantDB). Виконав: ст. гр. ПЗПІ-24-2 Єрьоменко М.М."
+        Description = "Restaurant chain management, POS operations, and MS SQL Server analytics API built with ASP.NET Core 8 and Dapper."
     });
 });
 

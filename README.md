@@ -1,67 +1,58 @@
-# RestoFlow — Restaurant Chain POS & DBMS Analytics Platform
+# RestoFlow
 
-Enterprise-grade restaurant chain management & POS analytics platform powered by **MS SQL Server**, **ASP.NET Core 8 Web API + Dapper**, and **React + TypeScript + Vite + Tailwind CSS**.
-
-> **Дисципліна:** Серверні рішення баз даних (СРБД) — Лабораторна робота №3  
-> **Виконав:** ст. гр. ПЗПІ-24-2 Єрьоменко М.М. (Варіант 5 / 15)  
-> **Публічний репозиторій:** [https://github.com/mattyCube28/RestoFlow](https://github.com/mattyCube28/RestoFlow)
+**RestoFlow** is a full-stack restaurant chain management, POS operations, and SQL Server analytics platform built with **Microsoft SQL Server (T-SQL)**, **ASP.NET Core 8 Web API + Dapper**, and **React 19 + TypeScript + Vite + Tailwind CSS**.
 
 ---
 
-## Перелік використаних технологій (для звіту)
+## Overview
 
-| Рівень архітектури | Технології та бібліотеки | Призначення у застосунку |
+**RestoFlow** streamlines multi-location restaurant operations by combining a responsive POS dashboard with database-enforced business rules, real-time inventory tracking, kitchen station analytics, and automated staff optimization. Core business invariants are enforced directly inside MS SQL Server using stored procedures, user-defined functions, DML triggers, and structured error handling surfaced cleanly to the web client.
+
+### Core Capabilities
+
+- **Master-Detail Menu & Order Tracking**:
+  - `GET /api/restaurant/dishes` aggregates menu items across `Dishes`, `MenuCategories`, `Suppliers`, `Restaurants`, and `Orders` with real-time sales totals and check counts.
+  - `GET /api/restaurant/dishes/{id}/details` leverages Dapper's `QueryMultipleAsync` to return the master dish/supplier/location payload alongside its full detail sales history and waiter attribution in a single round-trip with zero row duplication.
+- **Transactional Stored Procedures**:
+  - `POST /api/restaurant/procedures/create-order` invokes `dbo.sp_CreateOrder` to validate stock levels, decrement inventory, and record the sale in `dbo.Orders`.
+  - `POST /api/restaurant/procedures/add-dish` invokes `dbo.sp_AddMenuDish` to register new menu items with supplier and kitchen station metadata.
+  - `POST /api/restaurant/procedures/optimize-staff` invokes `dbo.sp_RemoveUnderperformingStaff(@MinSalesThreshold)` to optimize non-managerial staffing at locations falling below a configurable revenue threshold.
+- **Database-Level Analytics Functions**:
+  - **Scalar Functions** (`GET /api/restaurant/functions/scalar`): `dbo.fn_GetMaxOrderForDish(@DishName)` retrieves peak single-order metrics per dish; `dbo.fn_GetCategoryDishCount(@CategoryID)` counts active dishes per kitchen station.
+  - **Table-Valued Function** (`GET /api/restaurant/functions/table`): `dbo.fn_GetDishesAnalyticsByCategory(@CategoryID)` returns a real-time analytics breakdown of orders, portions sold, revenue, and remaining sales quota per category.
+- **Database-Enforced Business Rules & Auditing**:
+  - `dbo.tr_PreventOver100Sales` prevents overselling beyond a 100-portion cap per dish using `RAISERROR` and `ROLLBACK TRANSACTION`.
+  - `dbo.createOrdersTrigger` enforces operating-hours restrictions (09:00–18:00, weekdays) on menu additions and logs blocked attempts into `dbo.DishesAttemptLogs`.
+  - `dbo.tr_OrdersLoging` maintains an audit trail of order operations.
+  - The ASP.NET Core backend intercepts `SqlException` (Error `50000`, Severity `16`) and returns structured diagnostics (procedure/trigger name, T-SQL line number, and database message) directly to the UI.
+
+---
+
+## Architecture & Tech Stack
+
+| Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Сервер бази даних (СУБД)** | **Microsoft SQL Server (T-SQL)**, SSMS | Збереження даних (`RestaurantDB`), збережені процедури (`sp_CreateOrder`, `sp_AddMenuDish`, `sp_RemoveUnderperformingStaff`), скалярні функції (`fn_GetMaxOrderForDish`, `fn_GetCategoryDishCount`), таблична функція (`fn_GetDishesAnalyticsByCategory`), DML-тригери (`tr_PreventOver100Sales`, `createOrdersTrigger`, `tr_OrdersLoging`) та генерація користувацьких виключень `RAISERROR`. |
-| **Серверна частина (Back-end)** | **C# 12, ASP.NET Core Web API (.NET 8)** | Побудова RESTful API контролера (`RestaurantController`), маршрутизація HTTP-запитів (`GET`, `POST`), налаштування CORS та обробка помилок. |
-| **Доступ до даних (Data Access)** | **Dapper Micro-ORM (v2.1)**, `Microsoft.Data.SqlClient` | Виконання параметризованих SQL-запитів, мульти-запитів `QueryMultipleAsync` (для Master-Detail без дублювання), виклик збережених процедур із `CommandType.StoredProcedure` та перехоплення `SqlException` (Error 50000, Severity 16). |
-| **Документація REST API** | **Swagger / OpenAPI (`Swashbuckle.AspNetCore`)** | Інтерактивна документація та тестування REST-ендпоінтів за адресою `/swagger`. |
-| **Клієнтська частина (Front-end)** | **React 19, TypeScript, Vite 8** | Побудова односторінкового веб-застосунку (SPA) з реактивним станом, типізацією DTO-моделей та проксуванням запитів до REST API. |
-| **Стилізація та UI** | **Tailwind CSS v4, Lucide React Icons** | Темний POS-дашборд із картками страв, капсульними фільтрами цехів, правою панеллю Master-Detail чеків та інтерактивними банерами перехоплених виключень СУБД. |
-| **Контроль версій** | **Git, GitHub** | Розміщення вихідного коду, SQL-скриптів та документації у публічному репозиторії. |
+| **Database Engine** | Microsoft SQL Server (T-SQL) | Relational data store (`RestaurantDB`), stored procedures, scalar & table-valued functions, DML triggers, auditing, RBAC permissions |
+| **Backend API** | C# 12, ASP.NET Core 8 Web API | RESTful API (`RestaurantController`), CORS configuration, structured `SqlException` translation |
+| **Data Access** | Dapper (v2.1), `Microsoft.Data.SqlClient` | Parameterized SQL execution, `QueryMultipleAsync` Master-Detail loading, `CommandType.StoredProcedure` calls |
+| **API Documentation** | Swagger / OpenAPI (`Swashbuckle.AspNetCore`) | Interactive endpoint explorer and testing at `/swagger` |
+| **Frontend SPA** | React 19, TypeScript, Vite 8 | Reactive POS dashboard, typed DTO models, API proxying |
+| **Styling & UI** | Tailwind CSS v4, Lucide React | Dark-themed POS interface with dish cards, kitchen station filters, Master-Detail drawer, and real-time DB error banners |
 
 ---
 
-## Реалізація функціональних вимог Лабораторної роботи №3
-
-### 1. Виведення інформації з пов'язаних таблиць (Master-Detail без дублювання)
-* **Ендпоінт списку:** `GET /api/restaurant/dishes` — об'єднує дані з таблиць `Dishes`, `MenuCategories`, `Suppliers`, `Restaurants` та агрегує кількість чеків і суму продажів із `Orders`.
-* **Ендпоінт Master-Detail:** `GET /api/restaurant/dishes/{id}/details` — використовує метод Dapper **`QueryMultipleAsync`**, який за одне звернення до БД повертає:
-  1. **Master-об'єкт** — докладну інформацію про обрану страву, її категорію, кухонний цех, постачальника та ресторан **без жодного дублювання рядків**.
-  2. **Detail-масив** — повну історію продажів цієї страви з таблиці `Orders` разом із ПІБ та посадою офіціанта з таблиці `Staff`.
-
-### 2. Виконання збережених процедур із передачею параметрів
-* `POST /api/restaurant/procedures/create-order` — викликає процедуру `dbo.sp_CreateOrder(@CheckNo, @DishID, @StaffID, @Quantity, @PaymentType)`, списує залишок зі складу та реєструє продаж у `dbo.Orders`.
-* `POST /api/restaurant/procedures/add-dish` — викликає процедуру `dbo.sp_AddMenuDish(@Name, @CategoryID, @Price, @Quantity, @SupplierID, @RestID, @Description)` для додавання нової страви в меню.
-* `POST /api/restaurant/procedures/optimize-staff` — викликає збережену процедуру з Лабораторної роботи №1 (Варіант 5, Завдання 14) `dbo.sp_RemoveUnderperformingStaff(@MinSalesThreshold)`, яка звільняє персонал (окрім `Manager`) у ресторанах із сумарним обсягом продажів менше заданого порогу.
-
-### 3. Виконання скалярної та табличної функцій (ЛР №1)
-* **Скалярні функції (`GET /api/restaurant/functions/scalar`):**
-  * `SELECT dbo.fn_GetMaxOrderForDish(@DishName)` (ЛР №1, Варіант 5, Завдання 5) — повертає інформацію про найбільше замовлення заданої страви або повідомлення про відсутність замовлень.
-  * `SELECT dbo.fn_GetCategoryDishCount(@CategoryID)` — повертає кількість страв у вибраному кухонному цеху/відділі.
-* **Таблична функція (`GET /api/restaurant/functions/table`):**
-  * `SELECT * FROM dbo.fn_GetDishesAnalyticsByCategory(@CategoryID)` — повертає аналітичну таблицю страв обраного відділу з розрахунком виручки, кількості чеків та залишку квоти до ліміту тригера (100 порцій).
-
-### 4. Оброблення виключних ситуацій, згенерованих на боці сервера БД
-Серверна частина перехоплює `SqlException` (зокрема користувацькі помилки `RAISERROR` з кодом `50000` та рівнем серйозності `16`) і повертає клієнту структуровану відповідь із назвою процедури/тригера, номером рядка T-SQL та точним повідомленням СУБД:
-1. **Тригер `dbo.tr_PreventOver100Sales` (ЛР №2):** блокує продаж (`RAISERROR` + `ROLLBACK TRANSACTION`), якщо сумарна кількість проданих порцій страви перевищує 100 одиниць.
-2. **Тригер `dbo.createOrdersTrigger` (ЛР №2):** блокує додавання страв у вихідні дні або поза робочим часом (09:00–18:00) із записом спроби в таблицю аудиту `dbo.DishesAttemptLogs`.
-3. **Користувацькі перевірки у збережених процедурах:** контроль достатнього залишку порцій на складі (`@Quantity > @AvailableStock`), додатного номера чека, додатної ціни страви та невід'ємного порогу виручки ресторану.
-
----
-
-## Структура проєкту
+## Project Structure
 
 ```text
 RestoFlow/
 ├── database/
-│   ├── Lab1_01_Initial_Schema_And_Programmability.sql
-│   ├── Lab2_01_Database_Setup.sql
-│   ├── Lab2_02_Task_2_3_1_Auditing.sql
-│   ├── Lab2_03_Task_2_3_2_Permissions.sql
-│   ├── Lab2_04_Task_2_3_3_SystemTriggers.sql
-│   ├── Lab2_05_Task_2_3_4_Variant3.sql
-│   └── Lab3_01_WebApp_Programmability.sql
+│   ├── 01_initial_schema.sql            # Core RestaurantDB tables, seed data, baseline function & procedure
+│   ├── 02_database_setup.sql            # Extended schema setup (categories, suppliers, staff extensions)
+│   ├── 03_auditing.sql                  # Audit tables and order/menu change logging
+│   ├── 04_permissions.sql               # Role-based SQL Server permissions
+│   ├── 05_system_triggers.sql           # System-level DDL/DML triggers
+│   ├── 06_business_rule_triggers.sql    # Sales quota and operating-hours enforcement triggers
+│   └── 07_webapp_programmability.sql    # Full T-SQL functions & stored procedures for the Web API
 ├── backend/
 │   └── RestoFlow.Api/
 │       ├── Controllers/RestaurantController.cs
@@ -83,22 +74,33 @@ RestoFlow/
 
 ---
 
-## Інструкція із запуску
+## Getting Started
 
-### 1. Підготовка бази даних (MS SQL Server)
-Виконайте скрипт `database/Lab3_01_WebApp_Programmability.sql` у SSMS (або через `sqlcmd`) на базі даних `RestaurantDB`.
+### Prerequisites
 
-### 2. Запуск Back-end (ASP.NET Core 8 Web API)
-```powershell
+- Microsoft SQL Server (2019+ or Express / Developer Edition)
+- .NET 8 SDK
+- Node.js 20+ & npm
+
+### 1. Initialize the Database (MS SQL Server)
+
+Run the SQL scripts in `database/` in numerical order (`01_initial_schema.sql` through `07_webapp_programmability.sql`) against your MS SQL Server instance using SSMS or `sqlcmd`, and update the connection string in `backend/RestoFlow.Api/appsettings.json` if needed.
+
+### 2. Run the Backend API (ASP.NET Core 8)
+
+```bash
 cd backend/RestoFlow.Api
 dotnet run --urls "http://localhost:5272"
 ```
-* Swagger UI доступний за адресою: `http://localhost:5272/swagger`
 
-### 3. Запуск Front-end (React + TypeScript + Vite)
-```powershell
+- Swagger UI: `http://localhost:5272/swagger`
+
+### 3. Run the Frontend Dashboard (React + Vite)
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
-* Веб-застосунок доступний за адресою: `http://localhost:5173`
+
+- Web application: `http://localhost:5173`

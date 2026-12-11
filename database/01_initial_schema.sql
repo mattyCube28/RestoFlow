@@ -1,6 +1,5 @@
 -- ============================================================================
--- Лабораторна робота №1: Створення БД RestaurantDB, таблиць, функції та процедури
--- Студент: Єрьоменко М.М., гр. ПЗПІ-24-2, Варіант 5 (15)
+-- RestoFlow: Initial RestaurantDB schema, seed data, functions, and procedures
 -- ============================================================================
 
 IF DB_ID('RestaurantDB') IS NULL
@@ -26,7 +25,7 @@ BEGIN
     (N'Південний', N'Ресторан біля моря'),
     (N'Західний', N'Заміський комплекс'),
     (N'Східний', N'Ресторан паназійської кухні'),
-    (N'Молодіжний', N'Кафе-бар біля університету');
+    (N'Молодіжний', N'Міський кафе-бар');
 END
 GO
 
@@ -44,7 +43,7 @@ BEGIN
     (N'Іванченко І.', N'вул. Головна, 1', 1, N'Manager'),
     (N'Петренко П.', N'вул. Садова, 15', 1, N'Waiter'),
     (N'Сидоренко С.', N'пров. Морський, 7', 2, N'Waiter'),
-    (N'Коваленко К.', N'вул. Студентська, 12', 3, N'Manager'),
+    (N'Коваленко К.', N'вул. Соборна, 12', 3, N'Manager'),
     (N'Бойко Б.', N'проспект Миру, 45', 1, N'Chef'),
     (N'Шевченко Ш.', N'вул. Центральна, 99', 4, N'Manager'),
     (N'Ткаченко Т.', N'вул. Лісова, 8', 4, N'Waiter');
@@ -90,8 +89,7 @@ BEGIN
 END
 GO
 
--- 2. Скалярна функція (Завдання 5, Лаб 1):
--- За назвою страви повертає дані щодо найбільшого замовлення цього товару
+-- 2. Scalar function: returns the largest single order for a given dish name
 CREATE OR ALTER FUNCTION dbo.fn_GetMaxOrderForDish (@DishName NVARCHAR(50))
 RETURNS NVARCHAR(200)
 AS
@@ -123,8 +121,7 @@ BEGIN
 END;
 GO
 
--- 3. Збережена процедура (Завдання 14, Лаб 1):
--- Видаляє співробітників (крім Manager), що працюють у ресторанах із сумарним обсягом продажів менше заданого
+-- 3. Stored procedure: removes non-manager staff at locations below a sales threshold
 CREATE OR ALTER PROCEDURE dbo.sp_RemoveUnderperformingStaff
     @MinSalesThreshold FLOAT
 AS

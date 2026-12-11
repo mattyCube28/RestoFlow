@@ -1,12 +1,11 @@
 -- ============================================================================
--- Лабораторна робота №3: Програмні об'єкти T-SQL для REST Веб-застосунку RestoFlow
--- Студент: Єрьоменко М.М., гр. ПЗПІ-24-2, Варіант 5 (15)
+-- RestoFlow: T-SQL programmability layer (functions & stored procedures) for the Web API
 -- ============================================================================
 
 USE RestaurantDB;
 GO
 
--- 1. Очищення тестових дублікатів страв із Лаб 2 та додавання повноцінного асортименту меню
+-- 1. Clean up unused seed duplicates and populate the full menu catalog
 DELETE FROM dbo.Dishes
 WHERE DishID > 7
   AND NOT EXISTS (SELECT 1 FROM dbo.Orders o WHERE o.DishID = dbo.Dishes.DishID);
@@ -28,8 +27,7 @@ GO
 ENABLE TRIGGER dbo.createOrdersTrigger ON dbo.Dishes;
 GO
 
--- 2. Скалярна функція №1 (з Лабораторної роботи №1, Варіант 5):
--- Повертає інформацію про найбільше замовлення за назвою страви
+-- 2. Scalar function: largest single order by dish name
 CREATE OR ALTER FUNCTION dbo.fn_GetMaxOrderForDish (@DishName NVARCHAR(60))
 RETURNS NVARCHAR(200)
 AS
@@ -79,7 +77,7 @@ BEGIN
 END;
 GO
 
--- 4. Таблична функція (Inline Table-Valued Function для ЛР №1/№3):
+-- 4. Inline table-valued function: dish analytics by kitchen category
 -- Повертає аналітичну таблицю страв обраної категорії (або всіх при @CategoryID = 0)
 -- із підрахунком кількості замовлень, проданих порцій, виручки та залишку до ліміту тригера (100 од.)
 CREATE OR ALTER FUNCTION dbo.fn_GetDishesAnalyticsByCategory (@CategoryID INT)
@@ -219,8 +217,7 @@ BEGIN
 END;
 GO
 
--- 7. Збережена процедура №3 (з Лабораторної роботи №1, Завдання 14):
--- Видаляє співробітників (крім Manager), що працюють у ресторанах із сумарним обсягом продажів менше заданого порогу
+-- 7. Stored procedure: revenue-based staff optimization (excludes managers)
 CREATE OR ALTER PROCEDURE dbo.sp_RemoveUnderperformingStaff
     @MinSalesThreshold FLOAT
 AS

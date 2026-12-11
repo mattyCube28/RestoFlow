@@ -19,7 +19,7 @@ public class RestaurantController : ControllerBase
     }
 
     // =========================================================================
-    // ПУНКТ 1: Виведення інформації з таблиць та Master-Detail без дублювання
+    // Menu catalog & Master-Detail order history queries
     // =========================================================================
 
     /// <summary>
@@ -69,7 +69,7 @@ public class RestaurantController : ControllerBase
     }
 
     /// <summary>
-    /// ПУНКТ 1 (Master-Detail без дублювання):
+    /// Returns Master-Detail dish information and sales history without row duplication:
     /// Повертає детальну інформацію про одну страву (1 об'єкт) + повний список її продажів з таблиці Orders/Staff
     /// за допомогою Dapper QueryMultipleAsync.
     /// </summary>
@@ -137,7 +137,7 @@ public class RestaurantController : ControllerBase
 
         var sales = (await multi.ReadAsync<DishOrderItemDto>()).ToList();
 
-        // Викликаємо також скалярну функцію з ЛР №1 для відображення рекордного замовлення
+        // Fetch peak single-order highlight via scalar function
         var maxOrderText = await conn.ExecuteScalarAsync<string>(
             "SELECT dbo.fn_GetMaxOrderForDish(@DishName)",
             new { DishName = dish.Name }) ?? string.Empty;
@@ -259,13 +259,13 @@ public class RestaurantController : ControllerBase
     }
 
     // =========================================================================
-    // ПУНКТ 3: Виконання скалярної та табличної функцій (ЛР №1)
+    // Database scalar and table-valued analytics functions
     // =========================================================================
 
     /// <summary>
-    /// ПУНКТ 3 (Скалярні функції):
-    /// 1) dbo.fn_GetMaxOrderForDish(@DishName) — рекордна кількість проданих порцій для обраної страви (Варіант 5 ЛР №1).
-    /// 2) dbo.fn_GetCategoryDishCount(@CategoryID) — підрахунок кількості страв у заданому цеху/відділі.
+    /// Executes scalar analytics functions:
+    /// 1) dbo.fn_GetMaxOrderForDish(@DishName) — largest single order recorded for the selected dish.
+    /// 2) dbo.fn_GetCategoryDishCount(@CategoryID) — dish count within the selected kitchen station/category.
     /// </summary>
     [HttpGet("functions/scalar")]
     public async Task<IActionResult> ExecuteScalarFunctions([FromQuery] string dishName, [FromQuery] int categoryId = 0)
@@ -290,7 +290,7 @@ public class RestaurantController : ControllerBase
     }
 
     /// <summary>
-    /// ПУНКТ 3 (Таблична функція / Table-Valued Function):
+    /// Executes the inline table-valued analytics function:
     /// Виклик SELECT * FROM dbo.fn_GetDishesAnalyticsByCategory(@CategoryID)
     /// </summary>
     [HttpGet("functions/table")]
@@ -317,11 +317,11 @@ public class RestaurantController : ControllerBase
     }
 
     // =========================================================================
-    // ПУНКТ 2 та ПУНКТ 4: Виконання збережених процедур + Обробка виключень БД
+    // Transactional stored procedures & database exception handling
     // =========================================================================
 
     /// <summary>
-    /// ПУНКТ 2 та 4: Виклик процедури dbo.sp_CreateOrder для реєстрації продажу.
+    /// Invokes dbo.sp_CreateOrder to register a sale and enforce stock/quota rules.
     /// Перехоплює SqlException від RAISERROR у процедурі або від тригера tr_PreventOver100Sales (ліміт 100 порцій).
     /// </summary>
     [HttpPost("procedures/create-order")]
@@ -356,8 +356,8 @@ public class RestaurantController : ControllerBase
     }
 
     /// <summary>
-    /// ПУНКТ 2 та 4: Виклик процедури dbo.sp_AddMenuDish для додавання нової страви.
-    /// Демонструє роботу тригера INSTEAD OF INSERT (createOrdersTrigger з ЛР №2) та користувацьких перевірок RAISERROR.
+    /// Invokes dbo.sp_AddMenuDish to add a new menu item.
+    /// Enforces operating-hours rules via INSTEAD OF INSERT trigger (createOrdersTrigger) and custom RAISERROR checks.
     /// </summary>
     [HttpPost("procedures/add-dish")]
     public async Task<IActionResult> ExecuteAddMenuDishProcedure([FromBody] AddMenuDishRequest request)
@@ -393,7 +393,7 @@ public class RestaurantController : ControllerBase
     }
 
     /// <summary>
-    /// ПУНКТ 2 та 4: Виклик процедури з ЛР №1 (Варіант 5, Завдання 14) dbo.sp_RemoveUnderperformingStaff(@MinSalesThreshold).
+    /// Invokes dbo.sp_RemoveUnderperformingStaff(@MinSalesThreshold) for revenue-based staff optimization.
     /// </summary>
     [HttpPost("procedures/optimize-staff")]
     public async Task<IActionResult> ExecuteRemoveUnderperformingStaff([FromBody] OptimizeStaffRequest request)
@@ -452,7 +452,7 @@ public class RestaurantController : ControllerBase
             IF NOT EXISTS (SELECT 1 FROM dbo.Staff WHERE Name = N'Ковальчук О.В.')
             BEGIN
                 INSERT INTO dbo.Staff (Name, Address, Phone, Salary, RestID, Information)
-                VALUES (N'Ковальчук О.В.', N'вул. Університетська, 21', '+380503334455', 18000.00, 5, N'Waiter');
+                VALUES (N'Ковальчук О.В.', N'вул. Центральна, 21', '+380503334455', 18000.00, 5, N'Waiter');
             END
 
             IF NOT EXISTS (SELECT 1 FROM dbo.Staff WHERE Name = N'Мельник Д.С.')
